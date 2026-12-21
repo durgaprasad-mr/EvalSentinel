@@ -1,0 +1,11 @@
+# Example YAML suite (simple subset, no PyYAML needed)
+- id: rag-1
+  category: grounded_qa
+  prompt: "How long does shipping take?"
+  expected: "3 to 5"
+  scorers: [contains, no_refusal]
+- id: rag-2
+  category: grounded_qa
+  prompt: "What warranty do you offer?"
+  expected: "1-year warranty"
+  scorers: [contains]

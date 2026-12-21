@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "evalsentinel"
+version = "0.1.0"
+description = "LLM evaluation and red-teaming harness: score answers, probe for prompt injection, jailbreaks, leakage and bias."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Durgaprasad M R" }]
+keywords = ["llm", "evaluation", "red-teaming", "prompt-injection", "ai-safety"]
+dependencies = []
+
+[project.optional-dependencies]
+yaml = ["pyyaml"]
+dev = ["pytest"]
+
+[project.scripts]
+evalsentinel = "evalsentinel.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
