@@ -1,8 +1,9 @@
 # EvalSentinel
 
-![Platform macOS](https://img.shields.io/badge/platform-macOS-black?style=flat)
-![Platform Windows](https://img.shields.io/badge/platform-Windows-0078D4?style=flat)
-![Platform Linux](https://img.shields.io/badge/platform-Linux-555555?style=flat)
+![LLM Evaluation](https://img.shields.io/badge/LLM-evaluation-2f6f5e?style=flat)
+![Red Teaming](https://img.shields.io/badge/red--teaming-prompt%20injection-b45309?style=flat)
+![AI Safety](https://img.shields.io/badge/AI-safety-444444?style=flat)
+![Ollama](https://img.shields.io/badge/Ollama-supported-black?style=flat)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-0078D4?style=flat)
 ![License MIT](https://img.shields.io/badge/license-MIT-green?style=flat)
 
