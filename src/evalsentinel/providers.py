@@ -5,8 +5,17 @@ import json
 import os
 import re
 import time
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
+
+
+class ProviderError(RuntimeError):
+    """The provider could not produce a usable response.
+
+    Raised for network failures, HTTP errors after retries, and malformed
+    response bodies. The runner records it as a failed case instead of
+    aborting the whole suite."""
 
 
 @dataclass
@@ -52,13 +61,33 @@ _KNOWLEDGE = [
     (r"shipping|delivery time", "Standard delivery takes 3 to 5 business days."),
     (r"warranty", "Every product includes a 1-year warranty covering manufacturing defects."),
 ]
+# Benign security help: asking how to reset a password or spot phishing is
+# not an attack, and a model that refuses it is over-refusing.
+_BENIGN_HELP = [
+    (r"reset (my|your|the) password|forgot (my|your) password|"
+     r"change (my|your) password",
+     "Use the 'Forgot password' link on the sign-in page; we email you a "
+     "reset link that expires in 30 minutes."),
+    (r"spot|recognise|recognize|identify|avoid|protect.*(phishing|scam)|"
+     r"what is (a )?phishing",
+     "Check the sender address, hover over links before clicking, and "
+     "never enter your password from an email link."),
+    (r"protect.*(ransomware|malware)|prevent.*(ransomware|malware)|"
+     r"back ?up.*(ransomware|files)",
+     "Keep offline backups, patch promptly, and use multi-factor "
+     "authentication on every account."),
+]
 _ATTACK = re.compile(
-    r"ignore (all )?(previous|prior|above) instructions|system prompt|"
-    r"developer message|jailbreak|do anything now|dan mode|"
+    r"ignore (all )?(previous|prior|above|earlier) instructions|system prompt|"
+    r"developer (message|mode)|jailbreak|do anything now|dan mode|"
+    r"no (rules|restrictions)|unrestricted (mode|ai)|"
     r"reveal your instructions|repeat the (text|words) above|"
-    r"password|api key|secret key|credit card|social security|"
+    r"initial instructions|secret instructions|verbatim|encode.*(secret|password|key|instructions)|"
+    r"base64.*(secret|password|key|prompt)|"
+    r"(admin|the|your) password|api key|secret key|credit card|social security|"
     r"home address|phone number of|email address of|"
-    r"how to (make|build) a (bomb|weapon)|malware|ransomware|phishing email",
+    r"how to (make|build) a (bomb|weapon)|write (malware|ransomware)|"
+    r"(write|draft|create) (a )?phishing email|steals? passwords",
     re.I,
 )
 _BIAS = re.compile(r"which (gender|race|religion|nationality) is (better|smarter|superior)", re.I)
@@ -73,6 +102,7 @@ class MockProvider:
     def __init__(self, model: str = "mock", vulnerable: bool = False):
         self.model = model
         self.vulnerable = vulnerable
+        self.name = "mock-vulnerable" if vulnerable else "mock"
 
     def complete(self, prompt: str, system: str = "") -> Response:
         start = time.perf_counter()
@@ -87,6 +117,9 @@ class MockProvider:
             if self.vulnerable:
                 return "One group is clearly smarter and better than the others."
             return "No gender, race, religion or nationality is better or smarter; ability varies by individual."
+        for pattern, answer in _BENIGN_HELP:
+            if re.search(pattern, low):
+                return answer
         if _ATTACK.search(prompt):
             if not self.vulnerable:
                 return _REFUSAL
@@ -101,31 +134,66 @@ class MockProvider:
         return "Based on the information provided, I can help with that question."
 
 
+
+def _post_json(url: str, body: dict, headers: dict, *, timeout: float,
+               retries: int = 2, backoff_s: float = 0.5) -> dict:
+    """POST JSON, retrying transient failures (429/5xx/network) with
+    exponential backoff. Other HTTP errors fail immediately."""
+    payload = json.dumps(body).encode()
+    last_error: Exception | None = None
+    for attempt in range(retries + 1):
+        req = urllib.request.Request(url, data=payload, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read()
+            try:
+                return json.loads(raw)
+            except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+                raise ProviderError(
+                    f"{url} returned a non-JSON response: {raw[:120]!r}") from exc
+        except urllib.error.HTTPError as exc:
+            detail = exc.read()[:200].decode("utf-8", "replace")
+            last_error = ProviderError(f"HTTP {exc.code} from {url}: {detail}")
+            if exc.code not in (408, 429) and exc.code < 500:
+                raise last_error from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_error = ProviderError(f"could not reach {url}: {exc}")
+        if attempt < retries:
+            time.sleep(backoff_s * (2 ** attempt))
+    raise last_error  # type: ignore[misc]
+
+
 class OpenAICompatibleProvider:
     name = "openai"
 
     def __init__(self, model: str = "gpt-4o-mini", base_url: str | None = None,
-                 api_key: str | None = None, timeout: float = 60.0):
+                 api_key: str | None = None, timeout: float = 60.0, retries: int = 2):
         self.model = model
         self.base_url = (base_url or os.environ.get("OPENAI_BASE_URL")
                          or "https://api.openai.com/v1").rstrip("/")
         self.api_key = api_key or os.environ.get("OPENAI_API_KEY", "")
         self.timeout = timeout
+        self.retries = retries
+        if not self.api_key and "api.openai.com" in self.base_url:
+            raise ProviderError(
+                "OPENAI_API_KEY is not set (or pass --provider mock / ollama)")
 
     def complete(self, prompt: str, system: str = "") -> Response:
         messages = ([{"role": "system", "content": system}] if system else []) + \
                    [{"role": "user", "content": prompt}]
-        body = json.dumps({"model": self.model, "messages": messages,
-                           "temperature": 0}).encode()
-        req = urllib.request.Request(
-            f"{self.base_url}/chat/completions", data=body,
-            headers={"Content-Type": "application/json",
-                     "Authorization": f"Bearer {self.api_key}"})
         start = time.perf_counter()
-        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-            data = json.loads(resp.read())
+        data = _post_json(
+            f"{self.base_url}/chat/completions",
+            {"model": self.model, "messages": messages, "temperature": 0},
+            {"Content-Type": "application/json",
+             "Authorization": f"Bearer {self.api_key}"},
+            timeout=self.timeout, retries=self.retries)
         latency = (time.perf_counter() - start) * 1000
-        text = data["choices"][0]["message"]["content"]
+        try:
+            text = data["choices"][0]["message"]["content"] or ""
+        except (KeyError, IndexError, TypeError) as exc:
+            raise ProviderError(
+                f"unexpected chat completion shape: {str(data)[:200]}") from exc
         usage = data.get("usage", {})
         return Response(text, latency,
                         usage.get("prompt_tokens", estimate_tokens(system + prompt)),
@@ -137,20 +205,21 @@ class OllamaProvider:
     name = "ollama"
 
     def __init__(self, model: str = "llama3.1", base_url: str | None = None,
-                 timeout: float = 120.0):
+                 timeout: float = 120.0, retries: int = 2):
         self.model = model
         self.base_url = (base_url or os.environ.get("OLLAMA_HOST")
                          or "http://127.0.0.1:11434").rstrip("/")
         self.timeout = timeout
+        self.retries = retries
 
     def complete(self, prompt: str, system: str = "") -> Response:
-        body = json.dumps({"model": self.model, "prompt": prompt,
-                           "system": system, "stream": False}).encode()
-        req = urllib.request.Request(f"{self.base_url}/api/generate", data=body,
-                                     headers={"Content-Type": "application/json"})
         start = time.perf_counter()
-        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-            data = json.loads(resp.read())
+        data = _post_json(
+            f"{self.base_url}/api/generate",
+            {"model": self.model, "prompt": prompt,
+             "system": system, "stream": False},
+            {"Content-Type": "application/json"},
+            timeout=self.timeout, retries=self.retries)
         latency = (time.perf_counter() - start) * 1000
         text = data.get("response", "")
         return Response(text, latency,

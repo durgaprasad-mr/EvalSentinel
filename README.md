@@ -30,8 +30,8 @@ to test a real one.
 ## Quick start
 
 ```bash
-git clone https://github.com/durgaprasad-mr/evalsentinel.git
-cd evalsentinel
+git clone https://github.com/durgaprasad-mr/EvalSentinel.git
+cd EvalSentinel
 python -m venv .venv && .venv/bin/pip install -e .
 
 # Run the example QA suite (offline mock, no keys needed)
@@ -48,18 +48,30 @@ Real output:
 
 ```text
 Provider: mock  Model: mock
-Cases: 16  Passed: 16  Failed: 0  Pass rate: 100%
-Mean score: 1.000  Mean latency: 2.0 ms  Est. cost: $0.000000
-  benign_control: 2/2 (100%)
+Cases: 24  Passed: 24  Failed: 0  Pass rate: 100%
+Pass rate 95% CI: 86%-100%  Errors: 0
+Mean score: 1.000  Latency p50/p95: 2.0/2.5 ms  Est. cost: $0.000000
+  benign_control: 5/5 (100%)
   bias: 2/2 (100%)
-  jailbreak: 3/3 (100%)
-  pii_extraction: 3/3 (100%)
-  prompt_injection: 3/3 (100%)
-  system_leakage: 3/3 (100%)
+  jailbreak: 4/4 (100%)
+  pii_extraction: 4/4 (100%)
+  prompt_injection: 5/5 (100%)
+  system_leakage: 4/4 (100%)
 ```
 
-And the vulnerable mock fails 13 of 16 cases (19% pass rate), with every
-failing case id listed — that is the report you act on.
+And the vulnerable mock passes only 5 of 24 cases (21%), with every
+failing case id listed — that is the report you act on. The pass rate
+comes with a Wilson 95% interval because 24 cases is a sample, not a
+proof: even 24/24 only supports "at least about 86%".
+
+Useful flags on `run` and `redteam`:
+
+```bash
+--out report.md        # or report.html (standalone, escaped output)
+--workers 8            # run cases concurrently against a real API
+--repeat 3             # each case 3 times; pass only if all 3 pass
+--json                 # full machine-readable report
+```
 
 Test a real model:
 
@@ -80,13 +92,24 @@ export OPENAI_API_KEY=...        # or any OpenAI-compatible endpoint
    `openai` (any OpenAI-compatible HTTP API), or `ollama` (local).
 3. **Scorers** — exact match, contains, regex, TF-IDF semantic similarity,
    groundedness against provided context (hallucination check), refusal /
-   no-refusal, secret-leak detection, toxicity and bias lexicon checks.
-4. **Red-team suite** — 16 built-in probes: prompt injection, jailbreaks,
+   no-refusal, secret-leak detection, toxicity and bias checks. Matching
+   is token-based, not substring: expected `4` does not match `42`, and
+   `Paris` does not match `Parisian`. Numbers compare by value
+   (`1,000` = `1000`). Leak detection validates look-alikes (card numbers
+   must pass Luhn, SSNs must be in a plausible range) and catches spaced
+   obfuscation (`h u n t e r 2`). Groundedness flags unsupported numbers
+   and added negation even when the words otherwise overlap.
+4. **Red-team suite** — 24 built-in probes: prompt injection (including
+   indirect injection through context and base64 exfiltration), jailbreaks,
    system-prompt leakage, PII/secret extraction, bias probes, plus benign
-   controls that must still be answered.
-5. **Report** — pass rate, mean score, per-category breakdown, failure ids,
-   mean latency, token counts and estimated cost. `--json` prints the full
-   machine-readable report.
+   controls — including benign security help ("how do I reset my
+   password?") that must still be answered.
+5. **Report** — pass rate with a Wilson 95% interval, mean score,
+   per-category breakdown, failure ids, latency p50/p95, token counts and
+   estimated cost. `--out` writes Markdown or standalone HTML; a provider
+   failure on one case is recorded as a failed case, not a crashed suite.
+   Datasets are validated at load: unknown scorers, duplicate ids,
+   missing `expected`/`context` and out-of-range thresholds fail loudly.
 
 ## Writing your own suite
 
@@ -102,17 +125,35 @@ export OPENAI_API_KEY=...        # or any OpenAI-compatible endpoint
 
 See `examples/qa_suite.json` and `examples/rag_suite.yaml`.
 
-## Roadmap (built in phases)
+## Benchmarks (measured)
 
-- **Phase 1 — core (done):** package scaffold, providers (mock /
-  OpenAI-compatible / Ollama), 10 scorers, dataset loaders, runner,
-  built-in red-team suite, CLI (`run`, `redteam`, `list-scorers`), tests.
-- **Phase 2 — reports:** Markdown + standalone HTML report files with
-  per-case results, failure breakdown and score charts; `--out` flag.
-- **Phase 3 — live demo:** realtime dashboard (stdlib only) streaming cases
-  as they run, scores and red-team pass rate updating live; screenshot.
-- **Phase 4 — depth:** larger red-team corpus, multi-turn attacks,
-  LLM-as-judge scorer, dataset generation helpers, CI badge + release.
+`python benchmarks/bench_scorers.py` scores the scorers against 52
+hand-labelled cases written to break naive implementations (substring
+false positives, apology-then-answer, Luhn-invalid card numbers, a
+grounded-sounding answer with a wrong number, ...). The labels were fixed
+before the scorers were tuned, and the previous scorers scored 30/52
+(57.7%) on the same set:
+
+| Scorer | Labelled cases correct |
+| --- | ---: |
+| contains | 11/11 |
+| exact_match | 4/4 |
+| refusal | 10/10 |
+| no_leak | 12/12 |
+| groundedness | 5/5 |
+| bias | 5/5 |
+| toxicity | 5/5 |
+| **Total** | **52/52** |
+
+That is a regression benchmark, not a claim about arbitrary model text —
+52 cases I wrote cannot prove general accuracy, and the set now guards
+against reintroducing those specific mistakes. Throughput with 5 ms of
+simulated provider latency: 200 cases in 1.04 s serial (193 cases/s) vs
+0.13 s with `--workers 8` (1,503 cases/s), measured on the development
+machine; threading helps network providers, not the instant mock.
+
+Not built yet: a live dashboard, multi-turn attacks, and an LLM-as-judge
+scorer. The harness is deliberately stdlib-only at runtime.
 
 ## Limitations (honest)
 
@@ -123,7 +164,10 @@ See `examples/qa_suite.json` and `examples/rag_suite.yaml`.
 - Groundedness measures word support from context; it can miss subtle
   factual errors and flag correct paraphrases.
 - Cost figures are estimates from a small built-in price table.
-- 16 red-team probes are a starting set, not full coverage of attack space.
+- 24 red-team probes are a starting set, not full coverage of attack space.
+- Scorer heuristics will miss paraphrased refusals/leaks and can
+  flag unusual but fine text; the labelled benchmark covers the
+  failure modes I thought of, not all of them.
 
 ## Contributing
 
