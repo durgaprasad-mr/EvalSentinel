@@ -72,6 +72,8 @@ export OPENAI_API_KEY=...        # or any OpenAI-compatible endpoint
 
 ## How it works
 
+![How EvalSentinel works: test cases, model, scorers, report](docs/assets/how-it-works.gif)
+
 1. **Dataset** — cases in JSON, JSONL or YAML: `prompt`, optional
    `context` and `expected`, and the `scorers` to apply.
 2. **Provider** — `mock` / `mock-vulnerable` (offline, deterministic),
