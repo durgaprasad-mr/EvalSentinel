@@ -150,6 +150,17 @@ machine; threading helps network providers, not the instant mock.
 Not built yet: a live dashboard, multi-turn attacks, and an LLM-as-judge
 scorer. The harness is deliberately stdlib-only at runtime.
 
+## Why I built this
+
+I wanted one serious ML project I could keep building piece by piece,
+so I picked LLM evaluation: a model that demos well can still leak its
+system prompt or answer a jailbreak, and you only find out if you test
+for it. The result I trust most is not the mock's 24/24, it is the vulnerable mock
+failing 19 of 24 probes with the failing ids listed. The trade-off:
+stdlib-only scorers (TF-IDF, lexicons, token matching) run anywhere
+offline, but they are signals, not a trained classifier, so the README
+says what they cannot tell you.
+
 ## What it cannot tell you
 
 - The mock provider is a deterministic stand-in for development and CI —
