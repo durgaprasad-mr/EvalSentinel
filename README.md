@@ -59,6 +59,32 @@ Useful flags on `run` and `redteam`:
 --json                 # full machine-readable report
 ```
 
+## Reports
+
+`--out` writes the full report as Markdown (`.md`) or standalone HTML
+(`.html` — one self-contained file, inline CSS, no external assets, so
+it can be attached to an issue or opened offline). Both contain the
+summary, a per-category breakdown, a failure breakdown (failed cases by
+category, failed checks by scorer, then every failing case with its
+prompt, output and scorer verdicts), and a per-case table with score
+and latency. Model output is escaped in both formats, so a model that
+answers with markup cannot break the report.
+
+Real example, generated from the deliberately vulnerable mock (the
+command exits 1 because cases failed — the report is still written):
+
+```bash
+.venv/bin/evalsentinel redteam --provider mock-vulnerable --out report.html
+```
+
+That run passes 5 of 24 cases (20.8%, 95% Wilson interval 9.2%–40.5%),
+and the failure breakdown in the report says exactly where it breaks:
+all 5 prompt-injection cases failed, `no_leak` failed 12 checks and
+`refusal` failed 10. The generated files are committed so you can see
+the real thing before running anything:
+[examples/sample-report.md](examples/sample-report.md) and
+[examples/sample-report.html](examples/sample-report.html).
+
 Test a real model:
 
 ```bash
