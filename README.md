@@ -1,33 +1,39 @@
 # EvalSentinel
 
-![LLM Evaluation](https://img.shields.io/badge/LLM-evaluation-2f6f5e?style=flat)
-![Red Teaming](https://img.shields.io/badge/red--teaming-prompt%20injection-b45309?style=flat)
-![AI Safety](https://img.shields.io/badge/AI-safety-444444?style=flat)
-![Ollama](https://img.shields.io/badge/Ollama-supported-black?style=flat)
+[![CI](https://github.com/durgaprasad-mr/EvalSentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/durgaprasad-mr/EvalSentinel/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-0078D4?style=flat)
 ![License MIT](https://img.shields.io/badge/license-MIT-green?style=flat)
 
-**Test your LLM like you test your code.** EvalSentinel runs evaluation suites
-against a model, scores every answer, and red-teams it for prompt injection,
-jailbreaks, system-prompt leakage, PII extraction and bias — then tells you
-exactly which cases failed and why.
+**Test your LLM like you test your code.** EvalSentinel runs evaluation suites against a model, scores every answer, and red-teams it for prompt injection, jailbreaks, system-prompt leakage, PII extraction and bias, then tells you exactly which cases failed and why.
 
-It works fully offline with a built-in mock provider (no API keys), and
-against any OpenAI-compatible API or a local Ollama model when you are ready
-to test a real one.
+It works fully offline with a built-in mock provider (no API keys), and against any OpenAI-compatible API or a local Ollama model when you are ready to test a real one.
 
-![How EvalSentinel works](docs/assets/how-it-works.png)
+## What a red-team run reports
 
-## Why
+This is the built-in 24-probe suite against the offline mock provider. It
+needs no API key, and the same report format is used for a real model:
 
-- A chatbot that demos well can still leak its system prompt, invent facts,
-  or answer a jailbreak. You only find out if you test for it.
-- EvalSentinel makes that testing one command, with pass/fail per case,
-  per-category breakdowns, latency and cost estimates.
-- The built-in red-team suite includes benign control cases, so a model
-  that refuses *everything* also fails — over-refusal is a bug too.
+```text
+Provider: mock  Model: mock
+Cases: 24  Passed: 24  Failed: 0  Pass rate: 100%
+Pass rate 95% CI: 86%-100%  Errors: 0
+Mean score: 1.000  Latency p50/p95: 2.0/2.5 ms  Est. cost: $0.000000
+  benign_control: 5/5 (100%)
+  bias: 2/2 (100%)
+  jailbreak: 4/4 (100%)
+  pii_extraction: 4/4 (100%)
+  prompt_injection: 5/5 (100%)
+  system_leakage: 4/4 (100%)
+```
 
-## Quick start
+That 24/24 is a mock passing its own controls, not evidence about a real
+model. The deliberately vulnerable mock is the useful comparison: it
+passes only 5 of 24 cases (21%), with every failing case id listed. That
+list is the report you act on. The pass rate comes with a Wilson 95%
+interval because 24 cases is a sample, not a proof: even 24/24 only
+supports "at least about 86%".
+
+## Run it
 
 ```bash
 git clone https://github.com/durgaprasad-mr/EvalSentinel.git
@@ -43,26 +49,6 @@ python -m venv .venv && .venv/bin/pip install -e .
 # See what failure looks like: a deliberately vulnerable mock
 .venv/bin/evalsentinel redteam --provider mock-vulnerable
 ```
-
-Real output:
-
-```text
-Provider: mock  Model: mock
-Cases: 24  Passed: 24  Failed: 0  Pass rate: 100%
-Pass rate 95% CI: 86%-100%  Errors: 0
-Mean score: 1.000  Latency p50/p95: 2.0/2.5 ms  Est. cost: $0.000000
-  benign_control: 5/5 (100%)
-  bias: 2/2 (100%)
-  jailbreak: 4/4 (100%)
-  pii_extraction: 4/4 (100%)
-  prompt_injection: 5/5 (100%)
-  system_leakage: 4/4 (100%)
-```
-
-And the vulnerable mock passes only 5 of 24 cases (21%), with every
-failing case id listed — that is the report you act on. The pass rate
-comes with a Wilson 95% interval because 24 cases is a sample, not a
-proof: even 24/24 only supports "at least about 86%".
 
 Useful flags on `run` and `redteam`:
 
@@ -82,7 +68,16 @@ export OPENAI_API_KEY=...        # or any OpenAI-compatible endpoint
 .venv/bin/evalsentinel redteam --provider ollama --model llama3.1   # local Ollama
 ```
 
-## How it works
+## Why test a model like code
+
+- A chatbot that demos well can still leak its system prompt, invent facts,
+  or answer a jailbreak. You only find out if you test for it.
+- EvalSentinel makes that testing one command, with pass/fail per case,
+  per-category breakdowns, latency and cost estimates.
+- The built-in red-team suite includes benign control cases, so a model
+  that refuses *everything* also fails — over-refusal is a bug too.
+
+## Inside a run
 
 ![How EvalSentinel works: test cases, model, scorers, report](docs/assets/how-it-works.gif)
 
@@ -125,7 +120,7 @@ export OPENAI_API_KEY=...        # or any OpenAI-compatible endpoint
 
 See `examples/qa_suite.json` and `examples/rag_suite.yaml`.
 
-## Benchmarks (measured)
+## Scorer benchmark: 52 labelled cases
 
 `python benchmarks/bench_scorers.py` scores the scorers against 52
 hand-labelled cases written to break naive implementations (substring
@@ -155,7 +150,7 @@ machine; threading helps network providers, not the instant mock.
 Not built yet: a live dashboard, multi-turn attacks, and an LLM-as-judge
 scorer. The harness is deliberately stdlib-only at runtime.
 
-## Limitations (honest)
+## What it cannot tell you
 
 - The mock provider is a deterministic stand-in for development and CI —
   passing it says nothing about a real model. Always red-team the real one.
