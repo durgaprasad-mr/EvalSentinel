@@ -1,10 +1,11 @@
-"""EvalSentinel CLI: run, redteam, list-scorers."""
+"""EvalSentinel CLI: run, redteam, dashboard, list-scorers."""
 from __future__ import annotations
 
 import argparse
 import json
 import sys
 
+from .dashboard import serve
 from .datasets import load_dataset
 from .providers import ProviderError, make_provider
 from .redteam import REDTEAM_CASES, SYSTEM
@@ -56,9 +57,21 @@ def main(argv=None) -> int:
     rt.add_argument("--workers", type=int, default=1)
     rt.add_argument("--repeat", type=int, default=1)
 
+    dash = sub.add_parser(
+        "dashboard", help="serve the live demo dashboard (offline mocks)")
+    dash.add_argument("--host", default="127.0.0.1")
+    dash.add_argument("--port", type=int, default=8765)
+
     sub.add_parser("list-scorers", help="list available scorers")
 
     args = parser.parse_args(argv)
+    if args.command == "dashboard":
+        try:
+            serve(args.host, args.port)
+        except OSError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        return 0
     if args.command == "list-scorers":
         for name in sorted(SCORERS):
             print(name)

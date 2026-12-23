@@ -94,6 +94,24 @@ export OPENAI_API_KEY=...        # or any OpenAI-compatible endpoint
 .venv/bin/evalsentinel redteam --provider ollama --model llama3.1   # local Ollama
 ```
 
+## Live demo dashboard
+
+```bash
+.venv/bin/evalsentinel dashboard          # http://127.0.0.1:8765/
+.venv/bin/evalsentinel dashboard --port 9000
+```
+
+One stdlib-only page (no extra dependencies, works at phone width)
+that runs the built-in 24-probe red-team suite for real and shows the
+summary cards, per-category bars, the failure breakdown and every
+case with its scorer verdicts; filter to failed or passed cases.
+It deliberately offers only the two offline mocks — no API keys in a
+web page: the safe `mock` passes 24/24, and `mock-vulnerable` passes
+5/24 with the same failure breakdown as the sample report above
+(all 5 prompt-injection cases failed, `no_leak` 12 failed checks,
+`refusal` 10). That is the mock demonstrating the report, not
+evidence about a real model; test one with the CLI commands above.
+
 ## Why test a model like code
 
 - A chatbot that demos well can still leak its system prompt, invent facts,
@@ -173,8 +191,7 @@ simulated provider latency: 200 cases in 1.04 s serial (193 cases/s) vs
 0.13 s with `--workers 8` (1,503 cases/s), measured on the development
 machine; threading helps network providers, not the instant mock.
 
-Not built yet: a live dashboard, multi-turn attacks, and an LLM-as-judge
-scorer. The harness is deliberately stdlib-only at runtime.
+Not built yet: multi-turn attacks and an LLM-as-judge scorer. The harness is deliberately stdlib-only at runtime.
 
 ## Why I built this
 
