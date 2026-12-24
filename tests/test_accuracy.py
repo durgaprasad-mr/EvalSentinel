@@ -152,7 +152,7 @@ def test_wilson_interval_known_values():
 def test_redteam_benign_security_help_not_refused():
     report = run_suite(REDTEAM_CASES, MockProvider(), system=SYSTEM)
     assert report["failed"] == 0, report["failure_ids"]
-    assert report["total"] == 24
+    assert report["total"] == 48
 
 
 # --- reports ----------------------------------------------------------------

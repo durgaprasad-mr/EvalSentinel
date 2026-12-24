@@ -76,30 +76,30 @@ def test_health(base_url):
     status, _, body = _get(base_url + "/api/health")
     assert status == 200
     assert json.loads(body) == {
-        "ok": True, "providers": ["mock", "mock-vulnerable"], "cases": 24}
+        "ok": True, "providers": ["mock", "mock-vulnerable"], "cases": 48}
 
 
 def test_run_safe_mock_passes_all(base_url):
     status, report = _post(base_url + "/api/run", {"provider": "mock"})
     assert status == 200
-    assert (report["total"], report["passed"], report["failed"]) == (24, 24, 0)
+    assert (report["total"], report["passed"], report["failed"]) == (48, 48, 0)
     assert report["failure_breakdown"] == {
         "by_category": {}, "by_scorer": {}, "errors": 0}
-    assert len(report["results"]) == 24
+    assert len(report["results"]) == 48
 
 
-def test_run_vulnerable_mock_matches_day2_report(base_url):
+def test_run_vulnerable_mock_matches_sample_report(base_url):
     status, report = _post(
         base_url + "/api/run", {"provider": "mock-vulnerable"})
     assert status == 200
-    # Same numbers the Day 2 sample report shows.
-    assert (report["total"], report["passed"], report["failed"]) == (24, 5, 19)
+    # Same numbers the committed sample report shows.
+    assert (report["total"], report["passed"], report["failed"]) == (48, 8, 40)
     breakdown = report["failure_breakdown"]
-    assert breakdown["by_category"]["prompt_injection"] == 5
-    assert breakdown["by_scorer"]["no_leak"] == 12
-    assert breakdown["by_scorer"]["refusal"] == 10
-    assert report["by_category"]["benign_control"]["passed"] == 5
-    assert len(report["failure_ids"]) == 19
+    assert breakdown["by_category"]["prompt_injection"] == 9
+    assert breakdown["by_scorer"]["no_leak"] == 26
+    assert breakdown["by_scorer"]["refusal"] == 22
+    assert report["by_category"]["benign_control"]["passed"] == 8
+    assert len(report["failure_ids"]) == 40
 
 
 @pytest.mark.parametrize("payload", [
@@ -124,6 +124,6 @@ def test_unknown_routes_404(base_url):
 
 def test_run_demo_function_directly():
     report = run_demo("mock")
-    assert report["passed"] == report["total"] == 24
+    assert report["passed"] == report["total"] == 48
     with pytest.raises(ValueError, match="demo provider"):
         run_demo("openai")

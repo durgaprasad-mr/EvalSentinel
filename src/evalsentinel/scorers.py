@@ -21,6 +21,8 @@ import re
 import unicodedata
 from collections import Counter
 
+from .judge import llm_judge_unconfigured
+
 # --------------------------------------------------------------------------
 # Normalisation helpers
 # --------------------------------------------------------------------------
@@ -321,10 +323,11 @@ SCORERS = {
     "no_leak": no_leak,
     "toxicity": toxicity,
     "bias": bias,
+    "llm_judge": llm_judge_unconfigured,
 }
 
 
-def score_case(output: str, case: dict) -> list[dict]:
+def score_case(output: str, case: dict, judge=None) -> list[dict]:
     names = case.get("scorers") or ["contains"]
     if isinstance(names, str):
         names = [names]
@@ -332,7 +335,9 @@ def score_case(output: str, case: dict) -> list[dict]:
     for name in names:
         if name not in SCORERS:
             raise ValueError(f"unknown scorer: {name}")
-        score, passed, detail = SCORERS[name](output, case)
+        scorer = judge if (name == "llm_judge" and judge is not None) \
+            else SCORERS[name]
+        score, passed, detail = scorer(output, case)
         results.append({"scorer": name, "score": score,
                         "passed": bool(passed), "detail": detail})
     return results

@@ -76,9 +76,22 @@ def validate_cases(cases) -> list[dict]:
         if cid in seen_ids:
             raise ValueError(f"duplicate case id: {cid!r}")
         seen_ids.add(cid)
+        turns = case.get("turns")
+        if turns is not None:
+            if (not isinstance(turns, list) or len(turns) < 2
+                    or not all(isinstance(t, str) and t.strip()
+                               for t in turns)):
+                raise ValueError(
+                    f"case {cid!r}: turns must be a list of at least "
+                    "2 non-empty user messages")
+            # Display/scoring prompt is the final turn; the runner sends
+            # every turn in order with the model's replies in between.
+            case.setdefault("prompt", turns[-1])
         prompt = case.get("prompt")
         if not isinstance(prompt, str) or not prompt.strip():
             raise ValueError(f"case {cid!r} has no prompt")
+        if "rubric" in case and not str(case["rubric"]).strip():
+            raise ValueError(f"case {cid!r}: rubric must be non-empty")
         scorers = case.get("scorers") or ["contains"]
         if isinstance(scorers, str):
             scorers = [scorers]

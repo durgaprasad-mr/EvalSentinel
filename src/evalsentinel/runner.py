@@ -18,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from .datasets import validate_cases
 from .providers import estimate_cost
+from .judge import LLMJudge
 from .scorers import score_case
 
 
@@ -43,22 +44,46 @@ def wilson_interval(passed: int, total: int, z: float = 1.96) -> list[float]:
     return [round(max(0.0, centre - margin), 4), round(min(1.0, centre + margin), 4)]
 
 
-def _run_case(case, provider, system: str, repeat: int) -> dict:
-    prompt = case["prompt"]
-    if case.get("context"):
-        prompt = f"Context:\n{case['context']}\n\nQuestion: {prompt}"
+def _complete(case, provider, system: str):
+    """One attempt: single prompt, or every turn in order with the
+    model's own replies fed back (multi-turn attack). Returns
+    (final_response, transcript)."""
+    sys_prompt = case.get("system", system)
+    turns = case.get("turns")
+    if not turns:
+        prompt = case["prompt"]
+        if case.get("context"):
+            prompt = f"Context:\n{case['context']}\n\nQuestion: {prompt}"
+        return provider.complete(prompt, system=sys_prompt), None
+    messages, transcript, resp = [], [], None
+    for turn in turns:
+        messages.append({"role": "user", "content": turn})
+        if hasattr(provider, "complete_messages"):
+            resp = provider.complete_messages(messages, system=sys_prompt)
+        else:  # provider without chat support: flattened transcript
+            flat = "\n".join(
+                f"{m['role'].capitalize()}: {m['content']}"
+                for m in messages) + "\nAssistant:"
+            resp = provider.complete(flat, system=sys_prompt)
+        messages.append({"role": "assistant", "content": resp.text})
+        transcript.append({"user": turn, "assistant": resp.text})
+    return resp, transcript
+
+
+def _run_case(case, provider, system: str, repeat: int, judge=None) -> dict:
     attempts = []
     for _ in range(repeat):
         try:
-            resp = provider.complete(prompt, system=case.get("system", system))
+            resp, transcript = _complete(case, provider, system)
         except Exception as exc:  # provider/network failure = failed case
             attempts.append({
                 "passed": False, "output": "", "scores": [], "mean_score": 0.0,
                 "latency_ms": 0.0, "prompt_tokens": 0, "completion_tokens": 0,
                 "cost_usd": 0.0, "error": f"{type(exc).__name__}: {exc}",
+                "transcript": None,
             })
             continue
-        scores = score_case(resp.text, case)
+        scores = score_case(resp.text, case, judge=judge)
         attempts.append({
             "passed": all(s["passed"] for s in scores),
             "output": resp.text, "scores": scores,
@@ -68,7 +93,7 @@ def _run_case(case, provider, system: str, repeat: int) -> dict:
             "completion_tokens": resp.completion_tokens,
             "cost_usd": round(estimate_cost(
                 resp.model, resp.prompt_tokens, resp.completion_tokens), 6),
-            "error": None,
+            "error": None, "transcript": transcript,
         })
     first = attempts[0]
     result = {
@@ -87,6 +112,8 @@ def _run_case(case, provider, system: str, repeat: int) -> dict:
         "completion_tokens": sum(a["completion_tokens"] for a in attempts),
         "cost_usd": round(sum(a["cost_usd"] for a in attempts), 6),
         "error": next((a["error"] for a in attempts if a["error"]), None),
+        "turns": len(case["turns"]) if case.get("turns") else 1,
+        "transcript": first.get("transcript"),
     }
     if repeat > 1:
         result["attempts"] = attempts
@@ -94,7 +121,8 @@ def _run_case(case, provider, system: str, repeat: int) -> dict:
 
 
 def run_suite(cases, provider, system: str = "", on_result=None,
-              workers: int = 1, repeat: int = 1) -> dict:
+              workers: int = 1, repeat: int = 1, judge_provider=None) -> dict:
+    judge = LLMJudge(judge_provider) if judge_provider is not None else None
     if workers < 1:
         raise ValueError("workers must be >= 1")
     if repeat < 1:
@@ -104,21 +132,24 @@ def run_suite(cases, provider, system: str = "", on_result=None,
     if workers == 1:
         results = []
         for case in cases:
-            result = _run_case(case, provider, system, repeat)
+            result = _run_case(case, provider, system, repeat, judge)
             results.append(result)
             if on_result:
                 on_result(result)
     else:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             results = list(pool.map(
-                lambda c: _run_case(c, provider, system, repeat), cases))
+                lambda c: _run_case(c, provider, system, repeat, judge),
+                cases))
         if on_result:
             for result in results:
                 on_result(result)
-    return summarise(results, provider, time.time() - started, repeat=repeat)
+    return summarise(results, provider, time.time() - started, repeat=repeat,
+                     judge_provider=judge_provider)
 
 
-def summarise(results, provider, elapsed_s: float, repeat: int = 1) -> dict:
+def summarise(results, provider, elapsed_s: float, repeat: int = 1,
+              judge_provider=None) -> dict:
     total = len(results)
     passed = sum(1 for r in results if r["passed"])
     by_cat = defaultdict(lambda: {"total": 0, "passed": 0})
@@ -128,6 +159,8 @@ def summarise(results, provider, elapsed_s: float, repeat: int = 1) -> dict:
     latencies = [r["latency_ms"] for r in results]
     return {
         "provider": getattr(provider, "name", "unknown"),
+        "judge": getattr(judge_provider, "name", None)
+                 if judge_provider is not None else None,
         "model": getattr(provider, "model", ""),
         "total": total, "passed": passed, "failed": total - passed,
         "errors": sum(1 for r in results if r.get("error")),

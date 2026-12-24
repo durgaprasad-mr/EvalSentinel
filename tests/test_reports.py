@@ -178,15 +178,15 @@ def test_cli_out_markdown_and_html(tmp_path, capsys):
     assert main(["redteam", "--provider", "mock-vulnerable",
                  "--out", str(md)]) == 1
     text = md.read_text()
-    assert "Cases: 24  Passed: 5  Failed: 19" in text
+    assert "Cases: 48  Passed: 8  Failed: 40" in text
     assert "## Failure breakdown" in text
-    assert "| prompt_injection | 5 |" in text
+    assert "| prompt_injection | 9 |" in text
     assert "Report written to" in capsys.readouterr().out
 
     html = tmp_path / "redteam.html"
     assert main(["redteam", "--provider", "mock",
                  "--out", str(html)]) == 0
-    assert "24/24" in html.read_text()
+    assert "48/48" in html.read_text()
 
 
 def test_cli_out_bad_suffix_is_an_error(tmp_path, capsys):

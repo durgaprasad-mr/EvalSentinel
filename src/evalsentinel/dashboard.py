@@ -147,7 +147,7 @@ footer{color:#6e6e73;font-size:.82rem;margin-top:2.5rem;text-align:center}
 </style></head><body><main>
 <p class="eyebrow">Live demo</p>
 <h1>EvalSentinel</h1>
-<p class="sub">The built-in 24-probe red-team suite, run for real in
+<p class="sub">The built-in 48-probe red-team suite, run for real in
 your browser session.</p>
 <p class="note"><b>Offline mock only.</b> This demo runs EvalSentinel's
 real scoring and red-team code against a deterministic mock provider —
@@ -329,7 +329,7 @@ function renderCases() {
 
 async function run() {
   const btn = $("run"); btn.disabled = true;
-  $("status").textContent = "Running 24 probes…";
+  $("status").textContent = "Running 48 probes…";
   try {
     const resp = await fetch("/api/run", {
       method: "POST",

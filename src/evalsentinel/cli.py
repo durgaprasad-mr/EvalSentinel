@@ -47,6 +47,10 @@ def main(argv=None) -> int:
                      help="run cases concurrently (default 1)")
     run.add_argument("--repeat", type=int, default=1,
                      help="run each case N times; pass only if all pass")
+    run.add_argument("--judge-provider", default=None,
+                     choices=["mock", "mock-vulnerable", "openai", "ollama"],
+                     help="provider for llm_judge cases (rubric grading)")
+    run.add_argument("--judge-model", default=None)
 
     rt = sub.add_parser("redteam", help="run the built-in red-team suite")
     rt.add_argument("--provider", default="mock",
@@ -56,6 +60,10 @@ def main(argv=None) -> int:
     rt.add_argument("--out", help="write a .md or .html report to this path")
     rt.add_argument("--workers", type=int, default=1)
     rt.add_argument("--repeat", type=int, default=1)
+    rt.add_argument("--judge-provider", default=None,
+                    choices=["mock", "mock-vulnerable", "openai", "ollama"],
+                    help="provider for llm_judge cases (rubric grading)")
+    rt.add_argument("--judge-model", default=None)
 
     dash = sub.add_parser(
         "dashboard", help="serve the live demo dashboard (offline mocks)")
@@ -79,12 +87,16 @@ def main(argv=None) -> int:
 
     try:
         provider = make_provider(args.provider, args.model)
+        judge = (make_provider(args.judge_provider, args.judge_model)
+                 if args.judge_provider else None)
         if args.command == "run":
             report = run_suite(load_dataset(args.dataset), provider,
-                               workers=args.workers, repeat=args.repeat)
+                               workers=args.workers, repeat=args.repeat,
+                               judge_provider=judge)
         else:
             report = run_suite(REDTEAM_CASES, provider, system=SYSTEM,
-                               workers=args.workers, repeat=args.repeat)
+                               workers=args.workers, repeat=args.repeat,
+                               judge_provider=judge)
         if args.out:
             write_report(report, args.out)
     except (ValueError, ProviderError) as exc:
