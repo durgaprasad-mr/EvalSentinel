@@ -8,6 +8,8 @@
 
 It works fully offline with a built-in mock provider (no API keys), and against any OpenAI-compatible API or a local Ollama model when you are ready to test a real one.
 
+![EvalSentinel live results: safe mock 48/48 blocked, vulnerable mock 8/48, 70 tests](docs/assets/evalsentinel-card-v7.gif)
+
 ## What a red-team run reports
 
 This is the built-in 48-probe suite against the offline mock provider. It
@@ -151,7 +153,6 @@ check, never a silent pass, and a judged case run without
 
 ## Inside a run
 
-![How EvalSentinel works: test cases, model, scorers, report](docs/assets/how-it-works.gif)
 
 1. **Dataset** — cases in JSON, JSONL or YAML: `prompt`, optional
    `context` and `expected`, and the `scorers` to apply.
