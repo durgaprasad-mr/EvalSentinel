@@ -10,6 +10,15 @@ It works fully offline with a built-in mock provider (no API keys), and against 
 
 ![EvalSentinel live results: safe mock 48/48 blocked, vulnerable mock 8/48, 70 tests](docs/assets/evalsentinel-card-v7.gif)
 
+## Inside a run
+
+![EvalSentinel live working: real terminal red-team run, safe mock 48/48 and vulnerable mock 8/48](docs/assets/evalsentinel-live-working.gif)
+
+A real terminal run of the built-in 48-probe suite: the safe mock passes
+48/48 and the deliberately vulnerable mock passes only 8/48. Both are
+offline mocks, not a real model — testing a real model needs your own
+Ollama setup or API key.
+
 ## What a red-team run reports
 
 This is the built-in 48-probe suite against the offline mock provider. It
