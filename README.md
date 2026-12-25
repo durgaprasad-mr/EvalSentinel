@@ -9,18 +9,12 @@
 It works fully offline with a built-in mock provider (no API keys), and against any OpenAI-compatible API or a local Ollama model when you are ready to test a real one.
 
 
-**▶ Live demo:** https://evalsentinel-live-demo.vercel.app — pick a provider and run the 48 probes in your browser (offline mocks, labelled).
+## Live testing
+
+**▶ Try it live:** https://evalsentinel-live-demo.vercel.app — pick a provider and run the 48 probes in your browser (offline mocks, labelled).
 
 ![EvalSentinel live results: safe mock 48/48 blocked, vulnerable mock 8/48, 70 tests](docs/assets/evalsentinel-card-v7.gif)
 
-## Live working
-
-![EvalSentinel live working: real terminal red-team run, safe mock 48/48 and vulnerable mock 8/48](docs/assets/evalsentinel-live-working.gif)
-
-A real terminal run of the built-in 48-probe suite: the safe mock passes
-48/48 and the deliberately vulnerable mock passes only 8/48. Both are
-offline mocks, not a real model — testing a real model needs your own
-Ollama setup or API key.
 
 ## What a red-team run reports
 
@@ -109,7 +103,7 @@ export OPENAI_API_KEY=...        # or any OpenAI-compatible endpoint
 .venv/bin/evalsentinel redteam --provider ollama --model llama3.1   # local Ollama
 ```
 
-## Live demo dashboard
+## Live testing dashboard
 
 ```bash
 .venv/bin/evalsentinel dashboard          # http://127.0.0.1:8765/
