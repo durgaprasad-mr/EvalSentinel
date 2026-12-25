@@ -8,6 +8,9 @@
 
 It works fully offline with a built-in mock provider (no API keys), and against any OpenAI-compatible API or a local Ollama model when you are ready to test a real one.
 
+
+**▶ Live demo:** https://evalsentinel-live-demo.vercel.app — pick a provider and run the 48 probes in your browser (offline mocks, labelled).
+
 ![EvalSentinel live results: safe mock 48/48 blocked, vulnerable mock 8/48, 70 tests](docs/assets/evalsentinel-card-v7.gif)
 
 ## Live working
