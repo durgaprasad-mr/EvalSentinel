@@ -11,7 +11,7 @@ It works fully offline with a built-in mock provider (no API keys), and against 
 
 ## Live testing
 
-**▶ Try it live:** https://evalsentinel-live-demo.vercel.app — pick a provider and run the 48 probes in your browser (offline mocks, labelled).
+https://evalsentinel-live-demo.vercel.app — pick a provider and run the 48 probes in your browser (offline mocks, labelled).
 
 ![EvalSentinel live testing, real screenshot: mock provider run, 48/48 passed with per-category bars](docs/assets/evalsentinel-real-screenshot.png)
 
