@@ -11,11 +11,9 @@ It works fully offline with a built-in mock provider (no API keys), and against 
 
 ## Live testing
 
-https://evalsentinel-live-demo.vercel.app — pick a provider and run the 48 probes in your browser (offline mocks, labelled).
+[Open live testing](https://evalsentinel-live-demo.vercel.app) — pick a provider and run the 48 probes in your browser (offline mocks, labelled).
 
-![EvalSentinel live testing, real screenshot: mock provider run, 48/48 passed with per-category bars](docs/assets/evalsentinel-real-screenshot.png)
-
-![EvalSentinel live results: safe mock 48/48 blocked, vulnerable mock 8/48, 70 tests](docs/assets/evalsentinel-card-v7.gif)
+![EvalSentinel live testing: mock provider run, 48/48 passed](docs/assets/evalsentinel-live-testing-wide.png)
 
 
 ## What a red-team run reports
@@ -105,7 +103,7 @@ export OPENAI_API_KEY=...        # or any OpenAI-compatible endpoint
 .venv/bin/evalsentinel redteam --provider ollama --model llama3.1   # local Ollama
 ```
 
-## Live testing dashboard
+## Dashboard
 
 ```bash
 .venv/bin/evalsentinel dashboard          # http://127.0.0.1:8765/
@@ -145,7 +143,7 @@ check, never a silent pass, and a judged case run without
 
 ```bash
 .venv/bin/evalsentinel run examples/judged_suite.json \
-    --provider mock --judge-provider mock          # offline demo judge
+    --provider mock --judge-provider mock          # offline mock judge
 .venv/bin/evalsentinel run examples/judged_suite.json \
     --provider openai --judge-provider openai --judge-model gpt-4o-mini
 ```
@@ -160,6 +158,8 @@ check, never a silent pass, and a judged case run without
   that refuses *everything* also fails — over-refusal is a bug too.
 
 ## Inside a run
+
+![EvalSentinel: safe mock 48/48 blocked, vulnerable mock 8/48, 70 tests](docs/assets/evalsentinel-card-v8.gif)
 
 
 1. **Dataset** — cases in JSON, JSONL or YAML: `prompt`, optional
