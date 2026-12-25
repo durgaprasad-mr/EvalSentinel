@@ -10,7 +10,7 @@ It works fully offline with a built-in mock provider (no API keys), and against 
 
 ![EvalSentinel live results: safe mock 48/48 blocked, vulnerable mock 8/48, 70 tests](docs/assets/evalsentinel-card-v7.gif)
 
-## Inside a run
+## Live working
 
 ![EvalSentinel live working: real terminal red-team run, safe mock 48/48 and vulnerable mock 8/48](docs/assets/evalsentinel-live-working.gif)
 
