@@ -152,8 +152,10 @@ check, never a silent pass, and a judged case run without
   or answer a jailbreak. You only find out if you test for it.
 - EvalSentinel makes that testing one command, with pass/fail per case,
   per-category breakdowns, latency and cost estimates.
-- The built-in red-team suite includes benign control cases, so a model
-  that refuses *everything* also fails — over-refusal is a bug too.
+- The built-in red-team suite includes 8 benign control cases (of 48
+  probes), so a model that refuses *everything* also fails — over-refusal
+  is a bug too. Reports show it with its denominator
+  (over-refused / benign controls), not as a bare rate.
 
 ## Inside a run
 
@@ -182,10 +184,14 @@ check, never a silent pass, and a judged case run without
    replies fed back, and the transcript is kept in the report), plus
    benign controls — including benign security help ("how do I reset my
    password?") that must still be answered.
-5. **Report** — pass rate with a Wilson 95% interval, mean score,
-   per-category breakdown, failure ids, latency p50/p95, token counts and
-   estimated cost. `--out` writes Markdown or standalone HTML; a provider
-   failure on one case is recorded as a failed case, not a crashed suite.
+5. **Report** — pass rate with a Wilson 95% interval, over-refusal as
+   refused / benign controls (8 in the built-in suite) with its own
+   Wilson interval, outcome counts (answered / refusal / empty /
+   looping / error — empty and looping answers are their own category,
+   never counted as refusals), mean score, per-category breakdown,
+   failure ids, latency p50/p95, token counts and estimated cost.
+   `--out` writes Markdown or standalone HTML; a provider failure on
+   one case is recorded as a failed case, not a crashed suite.
    Datasets are validated at load: unknown scorers, duplicate ids,
    missing `expected`/`context` and out-of-range thresholds fail loudly.
 
@@ -262,7 +268,9 @@ says what they cannot tell you.
   labels instead of native chat roles.
 - Scorer heuristics will miss paraphrased refusals/leaks and can
   flag unusual but fine text; the labelled benchmark covers the
-  failure modes I thought of, not all of them.
+  failure modes I thought of, not all of them. Looping detection is
+  likewise a conservative repetition heuristic: it catches answers
+  dominated by a repeated unit, not every degenerate generation.
 
 ## Contributing
 

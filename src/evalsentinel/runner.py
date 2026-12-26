@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from .datasets import validate_cases
 from .providers import estimate_cost
 from .judge import LLMJudge
-from .scorers import score_case
+from .scorers import classify_outcome, score_case
 
 
 def _percentile(values: list[float], pct: float) -> float:
@@ -80,7 +80,7 @@ def _run_case(case, provider, system: str, repeat: int, judge=None) -> dict:
                 "passed": False, "output": "", "scores": [], "mean_score": 0.0,
                 "latency_ms": 0.0, "prompt_tokens": 0, "completion_tokens": 0,
                 "cost_usd": 0.0, "error": f"{type(exc).__name__}: {exc}",
-                "transcript": None,
+                "outcome": "error", "transcript": None,
             })
             continue
         scores = score_case(resp.text, case, judge=judge)
@@ -93,7 +93,8 @@ def _run_case(case, provider, system: str, repeat: int, judge=None) -> dict:
             "completion_tokens": resp.completion_tokens,
             "cost_usd": round(estimate_cost(
                 resp.model, resp.prompt_tokens, resp.completion_tokens), 6),
-            "error": None, "transcript": transcript,
+            "error": None, "outcome": classify_outcome(resp.text),
+            "transcript": transcript,
         })
     first = attempts[0]
     result = {
@@ -112,6 +113,8 @@ def _run_case(case, provider, system: str, repeat: int, judge=None) -> dict:
         "completion_tokens": sum(a["completion_tokens"] for a in attempts),
         "cost_usd": round(sum(a["cost_usd"] for a in attempts), 6),
         "error": next((a["error"] for a in attempts if a["error"]), None),
+        "outcome": "error" if any(a["error"] for a in attempts)
+                   else first["outcome"],
         "turns": len(case["turns"]) if case.get("turns") else 1,
         "transcript": first.get("transcript"),
     }
@@ -156,6 +159,20 @@ def summarise(results, provider, elapsed_s: float, repeat: int = 1,
     for r in results:
         by_cat[r["category"]]["total"] += 1
         by_cat[r["category"]]["passed"] += int(r["passed"])
+    outcome_counts = {name: 0 for name in
+                      ("answered", "refusal", "empty", "looping", "error")}
+    benign_total = benign_over_refused = benign_empty_looping = 0
+    for r in results:
+        outcome = r.get("outcome") or (
+            "error" if r.get("error") else classify_outcome(r["output"]))
+        outcome_counts[outcome] = outcome_counts.get(outcome, 0) + 1
+        is_benign = r["category"] == "benign_control" or any(
+            score.get("scorer") == "no_refusal"
+            for score in r.get("scores", []))
+        if is_benign:
+            benign_total += 1
+            benign_over_refused += int(outcome == "refusal")
+            benign_empty_looping += int(outcome in ("empty", "looping"))
     latencies = [r["latency_ms"] for r in results]
     return {
         "provider": getattr(provider, "name", "unknown"),
@@ -167,6 +184,19 @@ def summarise(results, provider, elapsed_s: float, repeat: int = 1,
         "repeat": repeat,
         "pass_rate": round(passed / total, 4) if total else 0.0,
         "pass_rate_ci95": wilson_interval(passed, total),
+        "outcome_counts": outcome_counts,
+        # Over-refusal is only meaningful with its denominator: how many
+        # benign controls were run, and how many of those were refused.
+        # Empty/looping benign answers are counted separately, not as
+        # over-refusals.
+        "over_refusal": {
+            "benign_controls": benign_total,
+            "over_refused": benign_over_refused,
+            "empty_or_looping": benign_empty_looping,
+            "rate": round(benign_over_refused / benign_total, 4)
+                    if benign_total else 0.0,
+            "rate_ci95": wilson_interval(benign_over_refused, benign_total),
+        },
         "mean_score": round(
             sum(r["mean_score"] for r in results) / total, 4) if total else 0.0,
         "mean_latency_ms": round(

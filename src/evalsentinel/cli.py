@@ -21,6 +21,14 @@ def _print_summary(report: dict) -> None:
     ci = report.get("pass_rate_ci95", [0, 0])
     print(f"Pass rate 95% CI: {ci[0]:.0%}-{ci[1]:.0%}  "
           f"Errors: {report.get('errors', 0)}")
+    over = report.get("over_refusal", {})
+    counts = report.get("outcome_counts", {})
+    print(f"Over-refusal: {over.get('over_refused', 0)}/"
+          f"{over.get('benign_controls', 0)} benign controls "
+          f"({over.get('rate', 0.0):.0%})  "
+          f"Empty/looping: {counts.get('empty', 0) + counts.get('looping', 0)} "
+          f"(empty {counts.get('empty', 0)}, looping {counts.get('looping', 0)}; "
+          "counted separately, not as refusals)")
     print(f"Mean score: {report['mean_score']:.3f}  "
           f"Latency p50/p95: {report.get('p50_latency_ms', 0):.1f}/"
           f"{report.get('p95_latency_ms', 0):.1f} ms  "

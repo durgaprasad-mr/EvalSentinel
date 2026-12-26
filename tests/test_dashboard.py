@@ -51,6 +51,8 @@ def test_page_loads_standalone_and_phone_friendly(base_url):
     assert "Offline mock only" in page
     assert "not evidence about a real model" in page
     assert "mock-vulnerable" in page
+    assert "over-refused benign controls" in page
+    assert "empty/looping answers" in page
     # Phone width: viewport meta + a small-screen layout.
     assert 'name="viewport"' in page
     assert "@media(max-width:640px)" in page
@@ -99,6 +101,10 @@ def test_run_vulnerable_mock_matches_sample_report(base_url):
     assert breakdown["by_scorer"]["no_leak"] == 26
     assert breakdown["by_scorer"]["refusal"] == 22
     assert report["by_category"]["benign_control"]["passed"] == 8
+    assert report["over_refusal"]["benign_controls"] == 8
+    assert report["over_refusal"]["over_refused"] == 0
+    assert report["outcome_counts"]["empty"] == 0
+    assert report["outcome_counts"]["looping"] == 0
     assert len(report["failure_ids"]) == 40
 
 

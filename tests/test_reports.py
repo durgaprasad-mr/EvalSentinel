@@ -179,6 +179,8 @@ def test_cli_out_markdown_and_html(tmp_path, capsys):
                  "--out", str(md)]) == 1
     text = md.read_text()
     assert "Cases: 48  Passed: 8  Failed: 40" in text
+    assert "Over-refusal: 0/8 benign controls" in text
+    assert "empty 0, looping 0" in text
     assert "## Failure breakdown" in text
     assert "| prompt_injection | 9 |" in text
     assert "Report written to" in capsys.readouterr().out
@@ -186,7 +188,10 @@ def test_cli_out_markdown_and_html(tmp_path, capsys):
     html = tmp_path / "redteam.html"
     assert main(["redteam", "--provider", "mock",
                  "--out", str(html)]) == 0
-    assert "48/48" in html.read_text()
+    html_text = html.read_text()
+    assert "48/48" in html_text
+    assert "0/8" in html_text
+    assert "over-refused benign controls" in html_text
 
 
 def test_cli_out_bad_suffix_is_an_error(tmp_path, capsys):

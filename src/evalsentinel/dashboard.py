@@ -231,6 +231,14 @@ function renderCards() {
     [String(report.failed),
      "failed (" + report.errors + " provider errors)",
      report.failed ? "bad" : ""],
+    [report.over_refusal.over_refused + "/" +
+     report.over_refusal.benign_controls,
+     "over-refused benign controls (" +
+     pct(report.over_refusal.rate, 1) + ")", ""],
+    [String(report.outcome_counts.empty + report.outcome_counts.looping),
+     "empty/looping answers (empty " + report.outcome_counts.empty +
+     ", looping " + report.outcome_counts.looping +
+     "; counted separately, not as refusals)", ""],
     [report.mean_score.toFixed(3), "mean score", ""],
     [report.p50_latency_ms.toFixed(1) + " ms",
      "latency p50 (p95 " + report.p95_latency_ms.toFixed(1) + " ms)", ""],

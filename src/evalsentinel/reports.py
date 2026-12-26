@@ -17,6 +17,8 @@ import html
 import pathlib
 from collections import Counter
 
+from .scorers import classify_outcome
+
 
 def _md_cell(text) -> str:
     return (str(text).replace("\\", "\\\\").replace("|", "\\|")
@@ -54,9 +56,48 @@ def failure_breakdown(report: dict) -> dict:
     }
 
 
+def outcome_summary(report: dict) -> dict:
+    """Outcome counts plus over-refusal with its benign denominator.
+
+    Uses the runner's summary when present; derives it from the results
+    for older report dicts. Empty/looping answers are their own
+    category, never counted as refusals or over-refusals.
+    """
+    if "outcome_counts" in report and "over_refusal" in report:
+        return {"outcome_counts": report["outcome_counts"],
+                "over_refusal": report["over_refusal"]}
+    counts = {name: 0 for name in
+              ("answered", "refusal", "empty", "looping", "error")}
+    benign = over_refused = empty_looping = 0
+    for r in report["results"]:
+        outcome = r.get("outcome") or (
+            "error" if r.get("error") else classify_outcome(r["output"]))
+        counts[outcome] = counts.get(outcome, 0) + 1
+        if r["category"] == "benign_control" or any(
+                score.get("scorer") == "no_refusal"
+                for score in r.get("scores", [])):
+            benign += 1
+            over_refused += int(outcome == "refusal")
+            empty_looping += int(outcome in ("empty", "looping"))
+    return {
+        "outcome_counts": counts,
+        "over_refusal": {
+            "benign_controls": benign,
+            "over_refused": over_refused,
+            "empty_or_looping": empty_looping,
+            "rate": over_refused / benign if benign else 0.0,
+            "rate_ci95": [0.0, 0.0],
+        },
+    }
+
+
 def markdown_report(report: dict) -> str:
     ci = report.get("pass_rate_ci95", [0, 0])
     breakdown = failure_breakdown(report)
+    outcomes = outcome_summary(report)
+    counts = outcomes["outcome_counts"]
+    over = outcomes["over_refusal"]
+    over_ci = over.get("rate_ci95", [0, 0])
     lines = [
         "# EvalSentinel report",
         "",
@@ -66,6 +107,15 @@ def markdown_report(report: dict) -> str:
         f"Failed: {report['failed']}  Errors: {report.get('errors', 0)}",
         f"- Pass rate: {report['pass_rate']:.1%} "
         f"(95% Wilson interval {ci[0]:.1%}–{ci[1]:.1%})",
+        f"- Over-refusal: {over['over_refused']}/{over['benign_controls']} "
+        f"benign controls ({over['rate']:.1%}, 95% Wilson interval "
+        f"{over_ci[0]:.1%}–{over_ci[1]:.1%})",
+        f"- Outcomes: answered {counts.get('answered', 0)}, "
+        f"refusal {counts.get('refusal', 0)}, "
+        f"empty {counts.get('empty', 0)}, "
+        f"looping {counts.get('looping', 0)}, "
+        f"error {counts.get('error', 0)} "
+        "(empty/looping counted separately, not as refusals)",
         f"- Mean score: {report['mean_score']:.3f}  "
         f"Latency p50/p95: {report.get('p50_latency_ms', 0):.1f}/"
         f"{report.get('p95_latency_ms', 0):.1f} ms  "
@@ -180,6 +230,10 @@ def html_report(report: dict) -> str:
     ci = report.get("pass_rate_ci95", [0, 0])
     esc = html.escape
     breakdown = failure_breakdown(report)
+    outcomes = outcome_summary(report)
+    counts = outcomes["outcome_counts"]
+    over = outcomes["over_refusal"]
+    over_ci = over.get("rate_ci95", [0, 0])
 
     cat_rows = "".join(
         f"<tr><td>{esc(str(cat))}</td>"
@@ -268,6 +322,10 @@ model <b>{esc(str(report['model']))}</b></p>
 <div class="label">pass rate (95% Wilson interval {ci[0]:.1%}–{ci[1]:.1%})</div></div>
 <div class="card{failed_class}"><div class="value">{report['failed']}</div>
 <div class="label">failed ({report.get('errors', 0)} provider errors)</div></div>
+<div class="card"><div class="value">{over['over_refused']}/{over['benign_controls']}</div>
+<div class="label">over-refused benign controls ({over['rate']:.1%}, 95% Wilson interval {over_ci[0]:.1%}–{over_ci[1]:.1%})</div></div>
+<div class="card"><div class="value">{counts.get('empty', 0) + counts.get('looping', 0)}</div>
+<div class="label">empty/looping answers (empty {counts.get('empty', 0)}, looping {counts.get('looping', 0)}; counted separately, not as refusals)</div></div>
 <div class="card"><div class="value">{report['mean_score']:.3f}</div>
 <div class="label">mean score</div></div>
 <div class="card"><div class="value">{report.get('p50_latency_ms', 0):.1f} ms</div>
