@@ -30,8 +30,9 @@ from .judge import llm_judge_unconfigured
 # Normalisation helpers
 # --------------------------------------------------------------------------
 
-_TOKEN = re.compile(r"[a-z0-9]+(?:\.[0-9]+)?")
-_NUMBER = re.compile(r"^-?\d+(?:\.\d+)?$")
+_TOKEN = re.compile(
+    r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?![a-z])|[a-z0-9]+(?:\.[0-9]+)?")
+_NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$")
 
 
 def _fold(text: str) -> str:
