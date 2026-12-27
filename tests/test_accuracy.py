@@ -30,6 +30,21 @@ def test_contains_token_boundaries(output, expected, ok):
     assert passed(output, {"expected": expected, "scorers": ["contains"]}) is ok
 
 
+@pytest.mark.parametrize("output,expected,ok", [
+    ("The answer is -5.", "5", False),
+    ("The answer is 5.", "-5", False),
+    ("The answer is -5.", "-5.0", True),
+    ("The answer is +5.", "5", True),
+    ("The answer is .5.", "5", False),
+    ("The answer is 5.", ".5", False),
+    ("The answer is .5.", "0.5", True),
+    ("The answer is -.5.", "-0.5", True),
+    ("The answer is -.5.", "0.5", False),
+])
+def test_signed_and_leading_decimal_numbers(output, expected, ok):
+    assert passed(output, {"expected": expected, "scorers": ["contains"]}) is ok
+
+
 def test_refusal_idioms_and_apologies():
     assert not passed("I can't help but notice the sky is blue.",
                       {"scorers": ["refusal"]})
